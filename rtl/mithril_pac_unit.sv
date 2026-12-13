@@ -44,10 +44,10 @@ module mithril_pac_unit #(
   output logic busy_o,
   input logic spf_enable_i,
   input logic [3:0] spf_trng_period_i,
-  // TRNG interface (external to this module)
-  output logic trng_enable_o,
-  input logic [7:0] trng_data_i,
-  input logic trng_valid_i
+  // SPF reseed (mithril_entropy)
+  output logic reseed_req_o,
+  input logic [127:0] seed_i,
+  input logic seed_valid_i
 );
 
 localparam int PacRegAddrWidth = $clog2(NumRegs * 2);
@@ -93,17 +93,13 @@ logic [127:0] prng_random;
 logic [15:0] trng_period_cnt;
 logic trng_seed_trigger;
 
-// TRNG seeding period counter
-// Period = 2048 * (spf_trng_period_i + 1) cycles
-// Range: 2048 to 32768 cycles (for spf_trng_period_i = 0 to 15)
-// This provides a good balance between entropy refresh and power consumption
+// Reseed request period = 2048 * (spf_trng_period_i + 4) cycles, 8192 to 38912: the shortest period stays longer than
+// collecting a 16-byte seed, so no request is dropped while one is pending (Mithril ADR-0018 decision 9).
 always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
         trng_period_cnt <= 16'd0;
     end else if (spf_enable_i) begin
-        // Calculate period: 2048 * (N + 1)
-        // 2048 = 2^11, multiply by (spf_trng_period_i + 1)
-        if (trng_period_cnt == (16'd2048 * ({12'd0, spf_trng_period_i} + 16'd1) - 16'd1)) begin
+        if (trng_period_cnt == (16'd2048 * ({12'd0, spf_trng_period_i} + 16'd4) - 16'd1)) begin
             trng_period_cnt <= 16'd0;
         end else begin
             trng_period_cnt <= trng_period_cnt + 16'd1;
@@ -114,16 +110,15 @@ always_ff @(posedge clk_i or negedge rst_ni) begin
 end
 
 assign trng_seed_trigger = (trng_period_cnt == 16'd0) && spf_enable_i;
-assign trng_enable_o = trng_seed_trigger;  // Output to enable TRNG
+assign reseed_req_o = trng_seed_trigger;
 
 // Xorshift128 PRNG instance for SPF
 xorshift128_prng u_xorshift_prng (
     .clk_i          (clk_i),
     .rst_ni         (rst_ni),
     .enable_i       (spf_enable_i),
-    .seed_enable_i  (trng_seed_trigger),
-    .seed_data_i    (trng_data_i),
-    .seed_valid_i   (trng_valid_i),
+    .seed_i         (seed_i),
+    .seed_valid_i   (seed_valid_i),
     .random_o       (prng_random)
 );
 

@@ -121,10 +121,6 @@
    input  logic                 div_wait_i,                  // core waiting for divide
    
   // Mithril PAC interface  
-  output logic [31:0]          mithril_pac_k0_o,           // PAC Key 0 (write-once)
-  output logic [31:0]          mithril_pac_k1_o,           // PAC Key 1 (write-once)
-  output logic [31:0]          mithril_pac_k2_o,           // PAC Key 2 (write-once)
-  output logic [31:0]          mithril_pac_k3_o,           // PAC Key 3 (write-once)
   output logic [31:0]          mithril_pac_ctx_o,          // PAC Context (readable/writable)
   output logic                 mithril_pac_en_o,           // PAC enable
   output logic                 mithril_pac_spf_en_o,       // SPF enable
@@ -254,14 +250,6 @@
    logic [31:0] mstack_epc_q, mstack_epc_d;
    exc_cause_t  mstack_cause_q, mstack_cause_d;
  
-   // Mithril PAC CSRs with write-once semantics
-   logic [31:0] mithril_pac_k0_q, mithril_pac_k1_q;
-   logic [31:0] mithril_pac_k2_q, mithril_pac_k3_q;
-   logic        mithril_pac_k0_en, mithril_pac_k1_en;
-   logic        mithril_pac_k2_en, mithril_pac_k3_en;
-   // Write-once flags - once written, keys cannot be modified
-   logic        mithril_pac_k0_written_q, mithril_pac_k1_written_q;
-   logic        mithril_pac_k2_written_q, mithril_pac_k3_written_q;
     // PAC Context CSR
    logic [31:0]  mithril_pac_ctx_q;
    logic         mithril_pac_ctx_en;
@@ -270,7 +258,7 @@
   typedef struct packed {
     logic [31:7] rsvd;
     logic        lpad_en;          // Landing Pad enable (Zicfilp)
-    logic [3:0]  spf_trng_period;  // TRNG trigger period = 128 * (N+1) cycles
+    logic [3:0]  spf_trng_period;  // reseed request period = 2048 * (N+4) cycles
     logic        spf_en;           // Stochastic Pipeline Flooding enable
     logic        en;               // PAC enable
   } pac_ctrl_t;
@@ -583,7 +571,7 @@
          csr_rdata_int = {mithril_pac_ctrl_q};
        end
  
-       // Mithril PAC CSRs (keys are write-once, read always allowed)
+       // The PAC key comes from the core's TRNG and has no software path (Mithril ADR-0019).
        CSR_MITHRIL_PAC_K0:  csr_rdata_int = '0;
        CSR_MITHRIL_PAC_K1:  csr_rdata_int = '0;
        CSR_MITHRIL_PAC_K2:  csr_rdata_int = '0;
@@ -643,11 +631,6 @@
      mstack_epc_d   = mepc_q;
      mstack_cause_d = mcause_q;
  
-     // Mithril PAC enable signals (write-once)
-     mithril_pac_k0_en  = 1'b0;
-     mithril_pac_k1_en  = 1'b0;
-     mithril_pac_k2_en  = 1'b0;
-     mithril_pac_k3_en  = 1'b0;
      // PAC CTRL defaults
      mithril_pac_ctrl_d  = mithril_pac_ctrl_q;
      mithril_pac_ctrl_we = 1'b0;
@@ -765,19 +748,7 @@
            cpuctrlsts_part_we = 1'b1;
          end
  
-         // Mithril PAC CSRs (write-once protection)
-         CSR_MITHRIL_PAC_K0: begin
-           mithril_pac_k0_en = ~mithril_pac_k0_written_q; // Only allow write if not written before
-         end
-         CSR_MITHRIL_PAC_K1: begin
-           mithril_pac_k1_en = ~mithril_pac_k1_written_q;
-         end
-         CSR_MITHRIL_PAC_K2: begin
-           mithril_pac_k2_en = ~mithril_pac_k2_written_q;
-         end
-         CSR_MITHRIL_PAC_K3: begin
-           mithril_pac_k3_en = ~mithril_pac_k3_written_q;
-         end
+         CSR_MITHRIL_PAC_K0, CSR_MITHRIL_PAC_K1, CSR_MITHRIL_PAC_K2, CSR_MITHRIL_PAC_K3: ;
         CSR_MITHRIL_PAC_CTRL: begin
           mithril_pac_ctrl_we = csr_we_int;
           mithril_pac_ctrl_d.en  = mithril_pac_ctrl_q.en | csr_wdata_int[0];
@@ -935,10 +906,6 @@
    assign debug_ebreaku_o     = dcsr_q.ebreaku;
  
   // Mithril PAC outputs
-  assign mithril_pac_k0_o  = mithril_pac_k0_q;
-  assign mithril_pac_k1_o  = mithril_pac_k1_q;
-  assign mithril_pac_k2_o  = mithril_pac_k2_q;
-  assign mithril_pac_k3_o  = mithril_pac_k3_q;
   assign mithril_pac_ctx_o = mithril_pac_ctx_q;
   assign mithril_pac_spf_en_o = mithril_pac_ctrl_q.spf_en;
   assign mithril_pac_spf_period_o = mithril_pac_ctrl_q.spf_trng_period;
@@ -972,25 +939,8 @@
      .rd_error_o(mstatus_err)
    );
  
-   // Write-once flags for Mithril PAC keys
-   always_ff @(posedge clk_i or negedge rst_ni) begin
-     if (!rst_ni) begin
-       mithril_pac_k0_written_q <= 1'b0;
-       mithril_pac_k1_written_q <= 1'b0;
-       mithril_pac_k2_written_q <= 1'b0;
-       mithril_pac_k3_written_q <= 1'b0;
-     end else begin
-       if (mithril_pac_k0_en) mithril_pac_k0_written_q <= 1'b1;
-       if (mithril_pac_k1_en) mithril_pac_k1_written_q <= 1'b1;
-       if (mithril_pac_k2_en) mithril_pac_k2_written_q <= 1'b1;
-       if (mithril_pac_k3_en) mithril_pac_k3_written_q <= 1'b1;
-     end
-   end
- 
-   // PAC enable = PAC_CTRL.EN & (any key written)
-   assign mithril_pac_en_o = mithril_pac_ctrl_q.en &
-                             (mithril_pac_k0_written_q | mithril_pac_k1_written_q |
-                              mithril_pac_k2_written_q | mithril_pac_k3_written_q);
+   // The core does not start before the key is complete, so PAC needs only the enable (Mithril ADR-0019).
+   assign mithril_pac_en_o = mithril_pac_ctrl_q.en;
  
    // MITHRIL_PAC_CTRL (bit0: enable, others reserved)
    ibex_csr #(
@@ -1204,62 +1154,6 @@
    // Mithril PAC CSRs
    // -----------------
  
-   // MITHRIL_PAC_K0 (write-once)
-   ibex_csr #(
-     .Width     (32),
-     .ShadowCopy(1'b0),
-     .ResetValue('0)
-   ) u_mithril_pac_k0_csr (
-     .clk_i     (clk_i),
-     .rst_ni    (rst_ni),
-     .wr_data_i (csr_wdata_int),
-     .wr_en_i   (mithril_pac_k0_en),
-     .rd_data_o (mithril_pac_k0_q),
-     .rd_error_o()
-   );
- 
-   // MITHRIL_PAC_K1 (write-once)
-   ibex_csr #(
-     .Width     (32),
-     .ShadowCopy(1'b0),
-     .ResetValue('0)
-   ) u_mithril_pac_k1_csr (
-     .clk_i     (clk_i),
-     .rst_ni    (rst_ni),
-     .wr_data_i (csr_wdata_int),
-     .wr_en_i   (mithril_pac_k1_en),
-     .rd_data_o (mithril_pac_k1_q),
-     .rd_error_o()
-   );
- 
-   // MITHRIL_PAC_K2 (write-once)
-   ibex_csr #(
-     .Width     (32),
-     .ShadowCopy(1'b0),
-     .ResetValue('0)
-   ) u_mithril_pac_k2_csr (
-     .clk_i     (clk_i),
-     .rst_ni    (rst_ni),
-     .wr_data_i (csr_wdata_int),
-     .wr_en_i   (mithril_pac_k2_en),
-     .rd_data_o (mithril_pac_k2_q),
-     .rd_error_o()
-   );
- 
-   // MITHRIL_PAC_K3 (write-once)
-   ibex_csr #(
-     .Width     (32),
-     .ShadowCopy(1'b0),
-     .ResetValue('0)
-   ) u_mithril_pac_k3_csr (
-     .clk_i     (clk_i),
-     .rst_ni    (rst_ni),
-     .wr_data_i (csr_wdata_int),
-     .wr_en_i   (mithril_pac_k3_en),
-     .rd_data_o (mithril_pac_k3_q),
-     .rd_error_o()
-   );
-
    // MITHRIL_PAC_CTX
    ibex_csr #(
      .Width     (32),

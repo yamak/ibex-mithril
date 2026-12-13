@@ -377,11 +377,11 @@ module ibex_core import ibex_pkg::*; #(
   // for RVFI
   logic        illegal_insn_id, unused_illegal_insn_id; // ID stage sees an illegal instruction
 
-  logic [31:0] mithril_pac_k0;
-  logic [31:0] mithril_pac_k1;
-  logic [31:0] mithril_pac_k2;
-  logic [31:0] mithril_pac_k3;
   logic        mithril_pac_en;
+  logic         trng_enable, trng_valid;
+  logic [7:0]   trng_data;
+  logic [127:0] mithril_pac_key, mithril_spf_seed;
+  logic         mithril_pac_key_valid, mithril_spf_seed_valid, mithril_spf_reseed_req;
   logic        mithril_pac_spf_en;
   logic [3:0]  mithril_pac_spf_period;
   logic        lpad_en;  // Zicfilp Landing Pad enable
@@ -535,15 +535,16 @@ module ibex_core import ibex_pkg::*; #(
     // For secure Ibex fetch_enable_i must be a specific multi-bit pattern to enable instruction
     // fetch
     // SEC_CM: FETCH.CTRL.LC_GATED
-    assign instr_req_gated = instr_req_int & (fetch_enable_i == IbexMuBiOn);
-    assign instr_exec      = fetch_enable_i == IbexMuBiOn;
+    assign instr_req_gated = instr_req_int & (fetch_enable_i == IbexMuBiOn) & mithril_pac_key_valid;
+    assign instr_exec      = (fetch_enable_i == IbexMuBiOn) & mithril_pac_key_valid;
   end else begin : g_instr_req_gated_non_secure
     // For non secure Ibex only the bottom bit of fetch enable is considered
     logic unused_fetch_enable;
     assign unused_fetch_enable = ^fetch_enable_i[$bits(ibex_mubi_t)-1:1];
 
-    assign instr_req_gated = instr_req_int & fetch_enable_i[0];
-    assign instr_exec      = fetch_enable_i[0];
+    // No instruction before the PAC key is complete (Mithril ADR-0019).
+    assign instr_req_gated = instr_req_int & fetch_enable_i[0] & mithril_pac_key_valid;
+    assign instr_exec      = fetch_enable_i[0] & mithril_pac_key_valid;
   end
 
   //////////////
@@ -864,13 +865,9 @@ module ibex_core import ibex_pkg::*; #(
   assign mithril_pac_regs_we_id = rf_we_lsu & mithril_pac_regs_we;
   assign mithril_pac_tweak = {mithril_pac_s1_fwd ^ mithril_pac_ctx, mithril_pac_s0_fwd ^ mithril_pac_ctx};
   
-  // neoTRNG instance - only for real hardware, not for Verilator
-  // TRNG is controlled by mithril_pac_unit (via trng_enable)
+  // The core's neoTRNG supplies the PAC key after reset and the SPF seeds (Mithril ADR-0018, ADR-0019).
+
 `ifndef VERILATOR
-  logic trng_enable;
-  logic trng_valid;
-  logic [7:0] trng_data;
-  
   neoTRNG #(
     .NUM_CELLS(3),
     .NUM_INV_START(5),
@@ -883,34 +880,43 @@ module ibex_core import ibex_pkg::*; #(
     .data_o(trng_data)
   );
 `else
-  // For Verilator simulation, provide a simple pseudo-random source
-  // This ensures SPF has entropy to inject during CPA analysis
-  logic trng_enable;
-  logic trng_valid;
-  logic [7:0] trng_data;
+  // Simulation stand-in, not entropy (ADR-0007 decision 7): like neoTRNG, a byte only some cycles after the enable.
   logic [7:0] lfsr_q;
+  logic [2:0] trng_delay_q;
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      lfsr_q <= 8'hAC; // Non-zero seed
+      lfsr_q       <= 8'hAC;
+      trng_delay_q <= '0;
     end else if (trng_enable) begin
-      // Simple 8-bit LFSR (x^8 + x^6 + x^5 + x^4 + 1)
-      lfsr_q <= {lfsr_q[6:0], lfsr_q[7] ^ lfsr_q[5] ^ lfsr_q[4] ^ lfsr_q[3]};
+      lfsr_q       <= {lfsr_q[6:0], lfsr_q[7] ^ lfsr_q[5] ^ lfsr_q[4] ^ lfsr_q[3]};
+      trng_delay_q <= trng_delay_q + 3'd1;
+    end else begin
+      trng_delay_q <= '0;
     end
   end
 
-  assign trng_valid = trng_enable; // Immediate valid for simulation
+  assign trng_valid = trng_enable & (trng_delay_q == 3'd7);
   assign trng_data  = lfsr_q;
-  
-  // Tie off for lint
-  logic unused_trng_enable;
-  assign unused_trng_enable = trng_enable;
 `endif
-  
+
+  mithril_entropy u_mithril_entropy (
+    .clk_i        (clk_i),
+    .rst_ni       (rst_ni),
+    .trng_enable_o(trng_enable),
+    .trng_valid_i (trng_valid),
+    .trng_data_i  (trng_data),
+    .key_o        (mithril_pac_key),
+    .key_valid_o  (mithril_pac_key_valid),
+    .reseed_req_i (mithril_spf_reseed_req),
+    .seed_o       (mithril_spf_seed),
+    .seed_valid_o (mithril_spf_seed_valid)
+  );
+
   mithril_pac_unit u_mithril_pac_unit (
     .clk_i        (clk_i),
     .rst_ni       (rst_ni),
-    .key_i        ({mithril_pac_k3, mithril_pac_k2, mithril_pac_k1, mithril_pac_k0}),
+    .key_i        (mithril_pac_key),
     .tweak_i      (mithril_pac_tweak),
     .message_i    (mithril_pac_message),
     .calculate_i  (mithril_pac_calc),  // pac_en gating moved to ID stage
@@ -927,9 +933,9 @@ module ibex_core import ibex_pkg::*; #(
     .busy_o         (mithril_pac_busy),
     .spf_enable_i   (mithril_pac_spf_en),
     .spf_trng_period_i(mithril_pac_spf_period),
-    .trng_enable_o  (trng_enable),
-    .trng_data_i    (trng_data),
-    .trng_valid_i   (trng_valid)
+    .reseed_req_o   (mithril_spf_reseed_req),
+    .seed_i         (mithril_spf_seed),
+    .seed_valid_i   (mithril_spf_seed_valid)
   );
 
   ibex_wb_stage #(
@@ -1253,10 +1259,6 @@ module ibex_core import ibex_pkg::*; #(
     .dside_wait_i               (perf_dside_wait),
     .mul_wait_i                 (perf_mul_wait),
     .div_wait_i                 (perf_div_wait),
-    .mithril_pac_k0_o           (mithril_pac_k0),
-    .mithril_pac_k1_o           (mithril_pac_k1),
-    .mithril_pac_k2_o           (mithril_pac_k2),
-    .mithril_pac_k3_o           (mithril_pac_k3),
     .mithril_pac_en_o           (mithril_pac_en),
     .mithril_pac_ctx_o          (mithril_pac_ctx),
     .mithril_pac_spf_en_o       (mithril_pac_spf_en),
