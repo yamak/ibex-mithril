@@ -551,6 +551,27 @@ module ibex_core import ibex_pkg::*; #(
   // ID stage //
   //////////////
 
+  // Mithril PAC signals, declared before the ID stage that drives them.
+  logic        mithril_pac_calc;
+  logic        mithril_pac_regs_we;
+  logic        mithril_pac_verify;
+  logic        mithril_pac_regs_we_id;
+  logic [4:0]  mithril_pac_regs_waddr_id;
+  logic        mithril_pac_regs_we_wb;
+  logic [4:0]  mithril_pac_regs_waddr_wb;
+  logic [31:0] mithril_pac_regs_wdata_wb;
+  logic [31:0] mithril_pac_rdata;
+  logic [4:0]  mithril_pac_raddr;
+  logic [63:0] mithril_pac_message;
+
+  logic        mithril_pac_mismatch;
+  logic        mithril_pac_mismatch_ack;
+  logic        mithril_pac_valid;  // QARMA valid signal for hazard detection
+  logic [31:0] mithril_pac_s0_fwd;  // Forwarded s0 from ID stage
+  logic [31:0] mithril_pac_s1_fwd;  // Forwarded s1 from ID stage
+  logic [63:0] mithril_pac_tweak;
+  logic [31:0] mithril_pac_ctx;
+
   ibex_id_stage #(
     .RV32E          (RV32E),
     .RV32M          (RV32M),
@@ -843,25 +864,6 @@ module ibex_core import ibex_pkg::*; #(
   // ------------------------------
   // Mithril PAC integration in core
   // ------------------------------
-  logic        mithril_pac_calc;
-  logic        mithril_pac_regs_we;
-  logic        mithril_pac_verify;
-  logic        mithril_pac_regs_we_id;
-  logic [4:0]  mithril_pac_regs_waddr_id;
-  logic        mithril_pac_regs_we_wb;
-  logic [4:0]  mithril_pac_regs_waddr_wb;
-  logic [31:0] mithril_pac_regs_wdata_wb;
-  logic [31:0] mithril_pac_rdata;
-  logic [4:0]  mithril_pac_raddr;
-  logic [63:0] mithril_pac_message;
-
-  logic        mithril_pac_mismatch;
-  logic        mithril_pac_mismatch_ack;
-  logic        mithril_pac_valid;  // QARMA valid signal for hazard detection
-  logic [31:0] mithril_pac_s0_fwd;  // Forwarded s0 from ID stage
-  logic [31:0] mithril_pac_s1_fwd;  // Forwarded s1 from ID stage
-  logic [63:0] mithril_pac_tweak;
-  logic [31:0] mithril_pac_ctx;
   assign mithril_pac_regs_we_id = rf_we_lsu & mithril_pac_regs_we;
   assign mithril_pac_tweak = {mithril_pac_s1_fwd ^ mithril_pac_ctx, mithril_pac_s0_fwd ^ mithril_pac_ctx};
   
