@@ -90,6 +90,8 @@ module ibex_top import ibex_pkg::*; #(
   output logic                         double_fault_seen_o,
   output logic [31:0]                  current_pc_o,
   input  logic                         mithril_ext_stall_i,
+  output logic                         mithril_id_valid_o,
+  output logic                         mithril_if_valid_o,
 
   // RISC-V Formal Interface
   // Does not comply with the coding standards of _i/_o suffixes, but follows
@@ -375,6 +377,8 @@ module ibex_top import ibex_pkg::*; #(
     .double_fault_seen_o,
     .current_pc_o,
     .mithril_ext_stall_i,
+    .mithril_id_valid_o,
+    .mithril_if_valid_o,
     .ra_reg_i(ra_reg),
     .sp_reg_i(sp_reg),
     .s0_reg_i(s0_reg),

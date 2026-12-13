@@ -116,7 +116,8 @@ module ibex_if_stage import ibex_pkg::*; #(
 
   // misc signals
   output logic                        pc_mismatch_alert_o,
-  output logic                        if_busy_o                 // IF stage is busy fetching instr
+  output logic                        if_busy_o,                // IF stage is busy fetching instr
+  output logic                        mithril_if_valid_o        // an instruction is ready for ID
 );
 
   logic              instr_valid_id_d, instr_valid_id_q;
@@ -382,6 +383,7 @@ module ibex_if_stage import ibex_pkg::*; #(
 
   assign pc_if_o     = if_instr_addr;
   assign if_busy_o   = prefetch_busy;
+  assign mithril_if_valid_o = if_instr_valid;
 
   // PMP errors
   // An error can come from the instruction address, or the next instruction address for unaligned,

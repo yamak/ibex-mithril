@@ -160,6 +160,8 @@ module ibex_core import ibex_pkg::*; #(
   output logic [31:0]                  current_pc_o,
   // Mithril Signals
   input logic                          mithril_ext_stall_i ,
+  output logic                         mithril_id_valid_o,
+  output logic                         mithril_if_valid_o,
   input logic [31:0]                   ra_reg_i,
   input logic [31:0]                   sp_reg_i,
   input logic [31:0]                   s0_reg_i,
@@ -386,6 +388,7 @@ module ibex_core import ibex_pkg::*; #(
   logic        mithril_pac_busy;
 
   assign current_pc_o = pc_id;
+  assign mithril_id_valid_o = instr_valid_id;
   //////////////////////
   // Clock management //
   //////////////////////
@@ -513,7 +516,8 @@ module ibex_core import ibex_pkg::*; #(
     .id_in_ready_i(id_in_ready),
 
     .pc_mismatch_alert_o(pc_mismatch_alert),
-    .if_busy_o          (if_busy)
+    .if_busy_o          (if_busy),
+    .mithril_if_valid_o (mithril_if_valid_o)
   );
 
   // Core is waiting for the ISide when ID/EX stage is ready for a new instruction but none are
