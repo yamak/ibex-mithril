@@ -160,6 +160,7 @@ module ibex_core import ibex_pkg::*; #(
   output logic [31:0]                  current_pc_o,
   // Mithril Signals
   input logic                          mithril_ext_stall_i ,
+  input logic                          mithril_mie_clear_i,
   output logic                         mithril_id_valid_o,
   output logic                         mithril_if_valid_o,
   input logic [31:0]                   ra_reg_i,
@@ -1202,6 +1203,7 @@ module ibex_core import ibex_pkg::*; #(
     .irq_pending_o    (irq_pending_o),
     .irqs_o           (irqs),
     .csr_mstatus_mie_o(csr_mstatus_mie),
+    .mithril_mie_clear_i,
     .csr_mstatus_tw_o (csr_mstatus_tw),
     .csr_mepc_o       (csr_mepc),
     .csr_mtval_o      (crash_dump_mtval),

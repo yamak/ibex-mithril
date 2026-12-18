@@ -59,6 +59,7 @@
    output logic                 irq_pending_o,          // interrupt request pending
    output ibex_pkg::irqs_t      irqs_o,                 // interrupt requests qualified with mie
    output logic                 csr_mstatus_mie_o,
+   input  logic                 mithril_mie_clear_i,    // DSEE clears MIE at a load transition (ADR-0030)
    output logic [31:0]          csr_mepc_o,
    output logic [31:0]          csr_mtval_o,
  
@@ -859,6 +860,11 @@
  
        default:;
      endcase
+
+     if (mithril_mie_clear_i) begin
+       mstatus_en    = 1'b1;
+       mstatus_d.mie = 1'b0;
+     end
    end
  
    // Update current priv level

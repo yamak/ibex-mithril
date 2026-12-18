@@ -90,6 +90,8 @@ module ibex_top import ibex_pkg::*; #(
   output logic                         double_fault_seen_o,
   output logic [31:0]                  current_pc_o,
   input  logic                         mithril_ext_stall_i,
+  input  logic                         mithril_reg_clear_i,
+  output logic                         mithril_reg_clear_done_o,
   output logic                         mithril_id_valid_o,
   output logic                         mithril_if_valid_o,
 
@@ -377,6 +379,7 @@ module ibex_top import ibex_pkg::*; #(
     .double_fault_seen_o,
     .current_pc_o,
     .mithril_ext_stall_i,
+    .mithril_mie_clear_i (mithril_reg_clear_i),
     .mithril_id_valid_o,
     .mithril_if_valid_o,
     .ra_reg_i(ra_reg),
@@ -432,6 +435,33 @@ module ibex_top import ibex_pkg::*; #(
   /////////////////////////////////
 
   logic rf_alert_major_internal;
+  // Mithril: while DSEE holds the fetch with the pipeline empty, it clears x1-x31 through the write port, one per
+  // cycle, and mstatus.MIE (ADR-0030 decision 6). The request stays high until done.
+  logic [4:0]                  rf_clr_q;
+  logic                        rf_clr_done_q;
+  logic [4:0]                  rf_waddr_wr;
+  logic [RegFileDataWidth-1:0] rf_wdata_wr;
+  logic                        rf_we_wr;
+
+  always_ff @(posedge clk or negedge rst_ni) begin
+    if (!rst_ni) begin
+      rf_clr_q      <= 5'd1;
+      rf_clr_done_q <= 1'b0;
+    end else if (!mithril_reg_clear_i) begin
+      rf_clr_q      <= 5'd1;
+      rf_clr_done_q <= 1'b0;
+    end else if (!rf_clr_done_q) begin
+      rf_clr_q <= rf_clr_q + 5'd1;
+      if (rf_clr_q == 5'd31) rf_clr_done_q <= 1'b1;
+    end
+  end
+
+  assign mithril_reg_clear_done_o = rf_clr_done_q;
+  assign rf_we_wr    = mithril_reg_clear_i ? !rf_clr_done_q : rf_we_wb;
+  assign rf_waddr_wr = mithril_reg_clear_i ? rf_clr_q : rf_waddr_wb;
+  assign rf_wdata_wr = mithril_reg_clear_i ? RegFileDataWidth'(prim_secded_pkg::SecdedInv3932ZeroWord) :
+                                             rf_wdata_wb_ecc;
+
   if (RegFile == RegFileFF) begin : gen_regfile_ff
     ibex_register_file_ff #(
       .RV32E            (RV32E),
@@ -453,9 +483,9 @@ module ibex_top import ibex_pkg::*; #(
       .rdata_a_o(rf_rdata_a_ecc),
       .raddr_b_i(rf_raddr_b),
       .rdata_b_o(rf_rdata_b_ecc),
-      .waddr_a_i(rf_waddr_wb),
-      .wdata_a_i(rf_wdata_wb_ecc),
-      .we_a_i   (rf_we_wb),
+      .waddr_a_i(rf_waddr_wr),
+      .wdata_a_i(rf_wdata_wr),
+      .we_a_i   (rf_we_wr),
       .err_o    (rf_alert_major_internal),
       .ra_o (ra_reg),
       .sp_o (sp_reg),
@@ -483,9 +513,9 @@ module ibex_top import ibex_pkg::*; #(
       .rdata_a_o(rf_rdata_a_ecc),
       .raddr_b_i(rf_raddr_b),
       .rdata_b_o(rf_rdata_b_ecc),
-      .waddr_a_i(rf_waddr_wb),
-      .wdata_a_i(rf_wdata_wb_ecc),
-      .we_a_i   (rf_we_wb),
+      .waddr_a_i(rf_waddr_wr),
+      .wdata_a_i(rf_wdata_wr),
+      .we_a_i   (rf_we_wr),
       .err_o    (rf_alert_major_internal),
       .ra_o (ra_reg),
       .sp_o (sp_reg),
@@ -513,9 +543,9 @@ module ibex_top import ibex_pkg::*; #(
       .rdata_a_o(rf_rdata_a_ecc),
       .raddr_b_i(rf_raddr_b),
       .rdata_b_o(rf_rdata_b_ecc),
-      .waddr_a_i(rf_waddr_wb),
-      .wdata_a_i(rf_wdata_wb_ecc),
-      .we_a_i   (rf_we_wb),
+      .waddr_a_i(rf_waddr_wr),
+      .wdata_a_i(rf_wdata_wr),
+      .we_a_i   (rf_we_wr),
       .err_o    (rf_alert_major_internal),
       .ra_o (ra_reg),
       .sp_o (sp_reg),
