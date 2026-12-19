@@ -108,8 +108,9 @@ module ibex_controller #(
   // performance monitors
   output logic                  perf_jump_o,             // we are executing a jump
                                                          // instruction (j, jr, jal, jalr)
-  output logic                  perf_tbranch_o           // we are executing a taken branch
+  output logic                  perf_tbranch_o,          // we are executing a taken branch
                                                          // instruction
+  input  logic                  mithril_ext_stall_i
 );
   import ibex_pkg::*;
 
@@ -540,7 +541,7 @@ module ibex_controller #(
         end
 
         // handle interrupts
-        if (handle_irq) begin
+        if (handle_irq && !mithril_ext_stall_i) begin
           // We are handling an interrupt. Set halt_if to tell IF not to give
           // us any more instructions before it redirects to the handler, but
           // don't set flush_id: we must allow this instruction to complete
@@ -550,7 +551,7 @@ module ibex_controller #(
         end
 
         // enter debug mode
-        if (enter_debug_mode) begin
+        if (enter_debug_mode && !mithril_ext_stall_i) begin
           ctrl_fsm_ns = DBG_TAKEN_IF;
           // Halt IF only for now, ID will be flushed in DBG_TAKEN_IF as the
           // ID state is needed for correct debug mode entry
@@ -613,7 +614,7 @@ module ibex_controller #(
           halt_if = 1'b1;
         end
 
-        if (!stall && !special_req && !id_wb_pending) begin
+        if (!stall && !mithril_ext_stall_i && !special_req && !id_wb_pending) begin
           if (enter_debug_mode) begin
             // enter debug mode
             ctrl_fsm_ns = DBG_TAKEN_IF;
@@ -860,8 +861,9 @@ module ibex_controller #(
   // is no writeback stage stall_wb_i is a constant 0.
   assign stall = stall_id_i | stall_wb_i;
 
-  // signal to IF stage that ID stage is ready for next instr
-  assign id_in_ready_o = ~stall & ~halt_if & ~retain_id;
+  // Mithril external stall (DSEE, ADR-0015): the instruction in ID completes exactly once, but no new instruction,
+  // interrupt or debug entry is accepted while it is high.
+  assign id_in_ready_o = ~stall & ~halt_if & ~retain_id & ~mithril_ext_stall_i;
 
   // kill instr in IF-ID pipeline reg that are done, or if a
   // multicycle instr causes an exception for example
