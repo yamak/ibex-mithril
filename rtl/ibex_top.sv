@@ -92,6 +92,10 @@ module ibex_top import ibex_pkg::*; #(
   input  logic                         mithril_ext_stall_i,
   input  logic                         mithril_reg_clear_i,
   output logic                         mithril_reg_clear_done_o,
+  // Signing randomness for DSEE from the core's neoTRNG (Mithril ADR-0031 decision 3).
+  input  logic                         mithril_dsee_rnd_req_i,
+  output logic [127:0]                 mithril_dsee_rnd_o,
+  output logic                         mithril_dsee_rnd_valid_o,
   output logic                         mithril_id_valid_o,
   output logic                         mithril_if_valid_o,
 
@@ -380,6 +384,9 @@ module ibex_top import ibex_pkg::*; #(
     .current_pc_o,
     .mithril_ext_stall_i,
     .mithril_mie_clear_i (mithril_reg_clear_i),
+    .mithril_dsee_rnd_req_i,
+    .mithril_dsee_rnd_o,
+    .mithril_dsee_rnd_valid_o,
     .mithril_id_valid_o,
     .mithril_if_valid_o,
     .ra_reg_i(ra_reg),

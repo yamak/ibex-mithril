@@ -161,6 +161,9 @@ module ibex_core import ibex_pkg::*; #(
   // Mithril Signals
   input logic                          mithril_ext_stall_i ,
   input logic                          mithril_mie_clear_i,
+  input logic                          mithril_dsee_rnd_req_i,
+  output logic [127:0]                 mithril_dsee_rnd_o,
+  output logic                         mithril_dsee_rnd_valid_o,
   output logic                         mithril_id_valid_o,
   output logic                         mithril_if_valid_o,
   input logic [31:0]                   ra_reg_i,
@@ -913,7 +916,10 @@ module ibex_core import ibex_pkg::*; #(
     .key_valid_o  (mithril_pac_key_valid),
     .reseed_req_i (mithril_spf_reseed_req),
     .seed_o       (mithril_spf_seed),
-    .seed_valid_o (mithril_spf_seed_valid)
+    .seed_valid_o (mithril_spf_seed_valid),
+    .dsee_req_i       (mithril_dsee_rnd_req_i),
+    .dsee_rnd_o       (mithril_dsee_rnd_o),
+    .dsee_rnd_valid_o (mithril_dsee_rnd_valid_o)
   );
 
   mithril_pac_unit u_mithril_pac_unit (
