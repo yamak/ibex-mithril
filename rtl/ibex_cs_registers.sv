@@ -59,7 +59,7 @@ module ibex_cs_registers #(
   output logic                 irq_pending_o,          // interrupt request pending
   output ibex_pkg::irqs_t      irqs_o,                 // interrupt requests qualified with mie
   output logic                 csr_mstatus_mie_o,
-  input  logic                 mithril_mie_clear_i,    // DSEE clears MIE at a load transition (ADR-0030)
+  input  logic                 mithril_csr_clear_i,    // DSEE resets the CSRs, PMP and counters at a transition (ADR-0035)
   output logic [31:0]          csr_mepc_o,
   output logic [31:0]          csr_mtval_o,
 
@@ -803,15 +803,13 @@ module ibex_cs_registers #(
       default:;
     endcase
 
-    if (mithril_mie_clear_i) begin
-      mstatus_en    = 1'b1;
-      mstatus_d.mie = 1'b0;
-    end
   end
 
   // Update current priv level
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
+      priv_lvl_q     <= PRIV_LVL_M;
+    end else if (mithril_csr_clear_i) begin
       priv_lvl_q     <= PRIV_LVL_M;
     end else begin
       priv_lvl_q     <= priv_lvl_d;
@@ -875,6 +873,7 @@ module ibex_cs_registers #(
   ) u_mstatus_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (mithril_csr_clear_i),
     .wr_data_i ({mstatus_d}),
     .wr_en_i   (mstatus_en),
     .rd_data_o (mstatus_q),
@@ -889,6 +888,7 @@ module ibex_cs_registers #(
   ) u_mepc_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (mithril_csr_clear_i),
     .wr_data_i (mepc_d),
     .wr_en_i   (mepc_en),
     .rd_data_o (mepc_q),
@@ -907,6 +907,7 @@ module ibex_cs_registers #(
   ) u_mie_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (mithril_csr_clear_i),
     .wr_data_i ({mie_d}),
     .wr_en_i   (mie_en),
     .rd_data_o (mie_q),
@@ -921,6 +922,7 @@ module ibex_cs_registers #(
   ) u_mscratch_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (mithril_csr_clear_i),
     .wr_data_i (csr_wdata_int),
     .wr_en_i   (mscratch_en),
     .rd_data_o (mscratch_q),
@@ -935,6 +937,7 @@ module ibex_cs_registers #(
   ) u_mcause_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (mithril_csr_clear_i),
     .wr_data_i ({mcause_d}),
     .wr_en_i   (mcause_en),
     .rd_data_o (mcause_q),
@@ -949,6 +952,7 @@ module ibex_cs_registers #(
   ) u_mtval_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (mithril_csr_clear_i),
     .wr_data_i (mtval_d),
     .wr_en_i   (mtval_en),
     .rd_data_o (mtval_q),
@@ -963,6 +967,7 @@ module ibex_cs_registers #(
   ) u_mtvec_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (mithril_csr_clear_i),
     .wr_data_i (mtvec_d),
     .wr_en_i   (mtvec_en),
     .rd_data_o (mtvec_q),
@@ -983,6 +988,7 @@ module ibex_cs_registers #(
   ) u_dcsr_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (1'b0),
     .wr_data_i ({dcsr_d}),
     .wr_en_i   (dcsr_en),
     .rd_data_o (dcsr_q),
@@ -997,6 +1003,7 @@ module ibex_cs_registers #(
   ) u_depc_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (1'b0),
     .wr_data_i (depc_d),
     .wr_en_i   (depc_en),
     .rd_data_o (depc_q),
@@ -1011,6 +1018,7 @@ module ibex_cs_registers #(
   ) u_dscratch0_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (1'b0),
     .wr_data_i (csr_wdata_int),
     .wr_en_i   (dscratch0_en),
     .rd_data_o (dscratch0_q),
@@ -1025,6 +1033,7 @@ module ibex_cs_registers #(
   ) u_dscratch1_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (1'b0),
     .wr_data_i (csr_wdata_int),
     .wr_en_i   (dscratch1_en),
     .rd_data_o (dscratch1_q),
@@ -1040,6 +1049,7 @@ module ibex_cs_registers #(
   ) u_mstack_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (mithril_csr_clear_i),
     .wr_data_i ({mstack_d}),
     .wr_en_i   (mstack_en),
     .rd_data_o (mstack_q),
@@ -1054,6 +1064,7 @@ module ibex_cs_registers #(
   ) u_mstack_epc_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (mithril_csr_clear_i),
     .wr_data_i (mstack_epc_d),
     .wr_en_i   (mstack_en),
     .rd_data_o (mstack_epc_q),
@@ -1068,6 +1079,7 @@ module ibex_cs_registers #(
   ) u_mstack_cause_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (mithril_csr_clear_i),
     .wr_data_i (mstack_cause_d),
     .wr_en_i   (mstack_en),
     .rd_data_o (mstack_cause_q),
@@ -1178,6 +1190,7 @@ module ibex_cs_registers #(
       ) u_pmp_cfg_csr (
         .clk_i     (clk_i),
         .rst_ni    (rst_ni),
+        .clr_i     (mithril_csr_clear_i),
         .wr_data_i ({pmp_cfg_wdata[i]}),
         .wr_en_i   (pmp_cfg_we[i]),
         .rd_data_o (pmp_cfg[i]),
@@ -1213,6 +1226,7 @@ module ibex_cs_registers #(
       ) u_pmp_addr_csr (
         .clk_i     (clk_i),
         .rst_ni    (rst_ni),
+        .clr_i     (mithril_csr_clear_i),
         .wr_data_i (csr_wdata_int[31-:PMPAddrWidth]),
         .wr_en_i   (pmp_addr_we[i]),
         .rd_data_o (pmp_addr[i]),
@@ -1235,9 +1249,10 @@ module ibex_cs_registers #(
     // is unset
     assign any_pmp_entry_locked = |pmp_cfg_locked;
 
-    // When any PMP entry is locked (A PMP entry has the L bit set and MSECCFG.RLB is unset),
-    // MSECCFG.RLB cannot be set again
-    assign pmp_mseccfg_d.rlb = any_pmp_entry_locked ? 1'b0 : csr_wdata_int[CSR_MSECCFG_RLB_BIT];
+    // Mithril: RLB is hardwired to 0 so that a lock holds until DSEE releases it (ADR-0035 decision 1).
+    logic unused_any_pmp_entry_locked;
+    assign unused_any_pmp_entry_locked = any_pmp_entry_locked;
+    assign pmp_mseccfg_d.rlb = 1'b0;
 
     ibex_csr #(
       .Width     ($bits(pmp_mseccfg_t)),
@@ -1246,6 +1261,7 @@ module ibex_cs_registers #(
     ) u_pmp_mseccfg (
       .clk_i     (clk_i),
       .rst_ni    (rst_ni),
+      .clr_i     (mithril_csr_clear_i),
       .wr_data_i (pmp_mseccfg_d),
       .wr_en_i   (pmp_mseccfg_we),
       .rd_data_o (pmp_mseccfg_q),
@@ -1338,6 +1354,7 @@ module ibex_cs_registers #(
   ) mcycle_counter_i (
     .clk_i(clk_i),
     .rst_ni(rst_ni),
+    .clr_i(mithril_csr_clear_i),
     .counter_inc_i(mhpmcounter_incr[0] & ~mcountinhibit[0]),
     .counterh_we_i(mhpmcounterh_we[0]),
     .counter_we_i(mhpmcounter_we[0]),
@@ -1354,6 +1371,7 @@ module ibex_cs_registers #(
   ) minstret_counter_i (
     .clk_i(clk_i),
     .rst_ni(rst_ni),
+    .clr_i(mithril_csr_clear_i),
     .counter_inc_i(mhpmcounter_incr[2] & ~mcountinhibit[2]),
     .counterh_we_i(mhpmcounterh_we[2]),
     .counter_we_i(mhpmcounter_we[2]),
@@ -1390,6 +1408,7 @@ module ibex_cs_registers #(
       ) mcounters_variable_i (
         .clk_i(clk_i),
         .rst_ni(rst_ni),
+        .clr_i(mithril_csr_clear_i),
         .counter_inc_i(mhpmcounter_incr[Cnt] & ~mcountinhibit[Cnt]),
         .counterh_we_i(mhpmcounterh_we[Cnt]),
         .counter_we_i(mhpmcounter_we[Cnt]),
@@ -1436,6 +1455,8 @@ module ibex_cs_registers #(
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
+      mcountinhibit_q <= '0;
+    end else if (mithril_csr_clear_i) begin
       mcountinhibit_q <= '0;
     end else begin
       mcountinhibit_q <= mcountinhibit_d;
@@ -1492,6 +1513,7 @@ module ibex_cs_registers #(
     ) u_tselect_csr (
       .clk_i     (clk_i),
       .rst_ni    (rst_ni),
+      .clr_i     (mithril_csr_clear_i),
       .wr_data_i (tselect_d),
       .wr_en_i   (tselect_we),
       .rd_data_o (tselect_q),
@@ -1506,6 +1528,7 @@ module ibex_cs_registers #(
       ) u_tmatch_control_csr (
         .clk_i     (clk_i),
         .rst_ni    (rst_ni),
+        .clr_i     (mithril_csr_clear_i),
         .wr_data_i (tmatch_control_d),
         .wr_en_i   (tmatch_control_we[i]),
         .rd_data_o (tmatch_control_q[i]),
@@ -1519,6 +1542,7 @@ module ibex_cs_registers #(
       ) u_tmatch_value_csr (
         .clk_i     (clk_i),
         .rst_ni    (rst_ni),
+        .clr_i     (mithril_csr_clear_i),
         .wr_data_i (tmatch_value_d),
         .wr_en_i   (tmatch_value_we[i]),
         .rd_data_o (tmatch_value_q[i]),
@@ -1637,6 +1661,7 @@ module ibex_cs_registers #(
     ) u_cpuctrlsts_ic_scr_key_valid_q_csr (
       .clk_i     (clk_i),
       .rst_ni    (rst_ni),
+      .clr_i     (1'b0),
       .wr_data_i (ic_scr_key_valid_i),
       .wr_en_i   (1'b1),
       .rd_data_o (cpuctrlsts_ic_scr_key_valid_q),
@@ -1672,6 +1697,7 @@ module ibex_cs_registers #(
   ) u_cpuctrlsts_part_csr (
     .clk_i     (clk_i),
     .rst_ni    (rst_ni),
+    .clr_i     (mithril_csr_clear_i),
     .wr_data_i ({cpuctrlsts_part_d}),
     .wr_en_i   (cpuctrlsts_part_we),
     .rd_data_o (cpuctrlsts_part_q),

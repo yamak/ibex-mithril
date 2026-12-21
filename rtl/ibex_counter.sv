@@ -8,6 +8,7 @@ module ibex_counter #(
   input  logic        clk_i,
   input  logic        rst_ni,
 
+  input  logic        clr_i,
   input  logic        counter_inc_i,
   input  logic        counterh_we_i,
   input  logic        counter_we_i,
@@ -37,7 +38,9 @@ module ibex_counter #(
     end
 
     // Next value logic
-    if (we) begin
+    if (clr_i) begin
+      counter_d = '0;
+    end else if (we) begin
       counter_d = counter_load[CounterWidth-1:0];
     end else if (counter_inc_i) begin
       counter_d = counter_upd[CounterWidth-1:0];

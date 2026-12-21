@@ -376,7 +376,7 @@ module ibex_top import ibex_pkg::*; #(
 
     .current_pc_o,
     .mithril_ext_stall_i,
-    .mithril_mie_clear_i(mithril_reg_clear_i),
+    .mithril_csr_clear_i(mithril_reg_clear_i),
     .mithril_id_valid_o,
     .mithril_if_valid_o,
 
@@ -430,7 +430,7 @@ module ibex_top import ibex_pkg::*; #(
 
   logic rf_alert_major_internal;
   // Mithril: while DSEE holds the fetch with the pipeline empty, it clears x1-x31 through the write port, one per
-  // cycle, and mstatus.MIE (ADR-0030 decision 6). The request stays high until done.
+  // cycle, and resets the CSRs, PMP and counters (ADR-0035 decision 3). The request stays high until done.
   logic [4:0]                  rf_clr_q;
   logic                        rf_clr_done_q;
   logic [4:0]                  rf_waddr_wr;

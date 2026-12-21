@@ -161,7 +161,7 @@ module ibex_core import ibex_pkg::*; #(
   // Mithril DSEE hooks (ADR-0015, ADR-0026, ADR-0030)
   output logic [31:0]                  current_pc_o,
   input  logic                         mithril_ext_stall_i,
-  input  logic                         mithril_mie_clear_i,
+  input  logic                         mithril_csr_clear_i,
   output logic                         mithril_id_valid_o,
   output logic                         mithril_if_valid_o
 );
@@ -1062,7 +1062,7 @@ module ibex_core import ibex_pkg::*; #(
     .irq_pending_o    (irq_pending_o),
     .irqs_o           (irqs),
     .csr_mstatus_mie_o(csr_mstatus_mie),
-    .mithril_mie_clear_i,
+    .mithril_csr_clear_i,
     .csr_mstatus_tw_o (csr_mstatus_tw),
     .csr_mepc_o       (csr_mepc),
     .csr_mtval_o      (crash_dump_mtval),
