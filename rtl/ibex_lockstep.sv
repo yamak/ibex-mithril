@@ -406,6 +406,7 @@ module ibex_lockstep import ibex_pkg::*; #(
     .mithril_ext_stall_i (1'b0),
     .mithril_debug_hold_i(1'b0),
     .mithril_debug_mode_o(),
+    .mithril_data_req_o  (),
     .mithril_csr_clear_i (1'b0),
     .mithril_id_valid_o  (),
     .mithril_if_valid_o  (),

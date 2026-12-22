@@ -163,6 +163,7 @@ module ibex_core import ibex_pkg::*; #(
   input  logic                         mithril_ext_stall_i,
   input  logic                         mithril_debug_hold_i,
   output logic                         mithril_debug_mode_o,
+  output logic                         mithril_data_req_o,
   input  logic                         mithril_csr_clear_i,
   output logic                         mithril_id_valid_o,
   output logic                         mithril_if_valid_o
@@ -759,6 +760,8 @@ module ibex_core import ibex_pkg::*; #(
   /////////////////////
 
   assign data_req_o   = data_req_out & ~pmp_req_err[PMP_D];
+  // Before the PMP check: only for choosing the bus host, never for an access.
+  assign mithril_data_req_o = data_req_out;
   assign lsu_resp_err = lsu_load_err | lsu_store_err;
 
   ibex_load_store_unit #(
