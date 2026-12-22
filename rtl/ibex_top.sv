@@ -92,6 +92,8 @@ module ibex_top import ibex_pkg::*; #(
   // Mithril DSEE hooks (ADR-0015, ADR-0026, ADR-0030)
   output logic [31:0]                  current_pc_o,
   input  logic                         mithril_ext_stall_i,
+  input  logic                         mithril_debug_hold_i,
+  output logic                         mithril_debug_mode_o,
   input  logic                         mithril_reg_clear_i,
   output logic                         mithril_reg_clear_done_o,
   output logic                         mithril_id_valid_o,
@@ -376,6 +378,8 @@ module ibex_top import ibex_pkg::*; #(
 
     .current_pc_o,
     .mithril_ext_stall_i,
+    .mithril_debug_hold_i,
+    .mithril_debug_mode_o,
     .mithril_csr_clear_i(mithril_reg_clear_i),
     .mithril_id_valid_o,
     .mithril_if_valid_o,

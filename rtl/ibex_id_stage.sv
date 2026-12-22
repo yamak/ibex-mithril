@@ -187,7 +187,8 @@ module ibex_id_stage #(
   output logic                      perf_div_wait_o,
   output logic                      instr_id_done_o,
 
-  input  logic                      mithril_ext_stall_i
+  input  logic                      mithril_ext_stall_i,
+  input  logic                      mithril_debug_hold_i
 );
 
   import ibex_pkg::*;
@@ -647,7 +648,8 @@ module ibex_id_stage #(
     // Performance Counters
     .perf_jump_o   (perf_jump_o),
     .perf_tbranch_o(perf_tbranch_o),
-    .mithril_ext_stall_i
+    .mithril_ext_stall_i,
+    .mithril_debug_hold_i
   );
 
   assign multdiv_en_dec   = mult_en_dec | div_en_dec;

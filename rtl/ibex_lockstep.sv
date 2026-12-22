@@ -404,6 +404,8 @@ module ibex_lockstep import ibex_pkg::*; #(
     .double_fault_seen_o (shadow_outputs_d.double_fault_seen),
     .current_pc_o        (),
     .mithril_ext_stall_i (1'b0),
+    .mithril_debug_hold_i(1'b0),
+    .mithril_debug_mode_o(),
     .mithril_csr_clear_i (1'b0),
     .mithril_id_valid_o  (),
     .mithril_if_valid_o  (),

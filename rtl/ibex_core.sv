@@ -161,6 +161,8 @@ module ibex_core import ibex_pkg::*; #(
   // Mithril DSEE hooks (ADR-0015, ADR-0026, ADR-0030)
   output logic [31:0]                  current_pc_o,
   input  logic                         mithril_ext_stall_i,
+  input  logic                         mithril_debug_hold_i,
+  output logic                         mithril_debug_mode_o,
   input  logic                         mithril_csr_clear_i,
   output logic                         mithril_id_valid_o,
   output logic                         mithril_if_valid_o
@@ -377,6 +379,8 @@ module ibex_core import ibex_pkg::*; #(
 
   assign current_pc_o       = pc_id;
   assign mithril_id_valid_o = instr_valid_id;
+  // From the cycle in which debug mode is entered, which already fetches from the debug module.
+  assign mithril_debug_mode_o = debug_mode | debug_mode_entering;
 
   //////////////////////
   // Clock management //
@@ -698,7 +702,8 @@ module ibex_core import ibex_pkg::*; #(
     .perf_div_wait_o  (perf_div_wait),
     .instr_id_done_o  (instr_id_done),
 
-    .mithril_ext_stall_i
+    .mithril_ext_stall_i,
+    .mithril_debug_hold_i
   );
 
   // for RVFI only

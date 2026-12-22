@@ -110,7 +110,8 @@ module ibex_controller #(
                                                          // instruction (j, jr, jal, jalr)
   output logic                  perf_tbranch_o,          // we are executing a taken branch
                                                          // instruction
-  input  logic                  mithril_ext_stall_i
+  input  logic                  mithril_ext_stall_i,
+  input  logic                  mithril_debug_hold_i
 );
   import ibex_pkg::*;
 
@@ -390,8 +391,9 @@ module ibex_controller #(
   // interrupt. `trigger_match_i` is not a priority entry into debug mode as it must be ignored
   // where control flow changes such that the instruction causing the trigger is no longer being
   // executed.
-  assign enter_debug_mode_prio_d = (debug_req_i | do_single_step_d) & ~debug_mode_q;
-  assign enter_debug_mode = enter_debug_mode_prio_d | (trigger_match_i & ~debug_mode_q);
+  // Mithril DSEE: no halt, step or trigger between a load request and the end of the transition; a step stays pending.
+  assign enter_debug_mode_prio_d = (debug_req_i | do_single_step_d) & ~debug_mode_q & ~mithril_debug_hold_i;
+  assign enter_debug_mode = enter_debug_mode_prio_d | (trigger_match_i & ~debug_mode_q & ~mithril_debug_hold_i);
 
   // Set when an ebreak should enter debug mode rather than jump to exception
   // handler
